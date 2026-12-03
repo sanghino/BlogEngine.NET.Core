@@ -69,7 +69,7 @@ a runtime sta in `App_Data` (accanto a `public`), temi ed estensioni installabil
 | Stato | Sezione | Oggi | Destinazione / note |
 |---|---|---|---|
 | ☑ | Dashboard e statistiche | `dashboard/`, `DashboardController`, `StatsController` | Contratti JSON invariati |
-| ☑ | Editor di post e pagine (TinyMCE, Summernote, bootstrap-wysiwyg) | `admin/app/editor`, `admin/editors` | Le pagine `.cshtml` dell'editor diventano Razor ASP.NET Core. TinyMCE 8: le tabelle allineate a sinistra o a destra vengono affiancate al testo (`float` con margine, `blogAlignFormats()` in `editor.js`); le scelte di stile fatte nell'editor (colori, bordi, allineamenti) prevalgono sempre sul tema |
+| ☑ | Editor di post e pagine (TinyMCE, Summernote, bootstrap-wysiwyg) | `admin/app/editor`, `admin/editors` | Le pagine `.cshtml` dell'editor diventano Razor ASP.NET Core. TinyMCE 8: le tabelle allineate a sinistra o a destra vengono affiancate al testo (`float` con margine, `blogAlignFormats()` in `editor.js`); le scelte di stile fatte nell'editor (colori, bordi, allineamenti) prevalgono sempre sul tema. Didascalie delle immagini ("Mostra didascalia" nella finestra dell'immagine: `<figure class="image">` con `<figcaption>`), allineabili a sinistra, al centro o a destra insieme all'immagine; colore della didascalia dal tema (`--caption-*`) |
 | ☑ | File manager, upload | `FileManagerController`, `UploadController` | File in `App_Data/files`: elenco, caricamento, nuove cartelle, eliminazione; immagini, file, video e foto del profilo dagli editor |
 | ☑ | Contenuti: post, pagine, categorie, tag, commenti, blog | `admin/app/content/*` | API |
 | ☑ | Utenti, ruoli, profilo | `admin/app/security/*` | API |

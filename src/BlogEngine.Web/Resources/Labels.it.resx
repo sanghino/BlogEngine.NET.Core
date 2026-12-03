@@ -3789,4 +3789,7 @@
   <data name="subpagesInsertButton" xml:space="preserve">
     <value>Inserisci</value>
   </data>
+  <data name="imageCaptionPlaceholder" xml:space="preserve">
+    <value>Didascalia</value>
+  </data>
 </root>

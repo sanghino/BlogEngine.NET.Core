@@ -410,3 +410,6 @@ ul#monthList ul li { margin-left: 12px; border-bottom: 0; padding: 3px 0; }
 /* Sottopagine (stile scelto nell'editor della pagina): colori del tema. */
 .page-children { --subpages-accent: var(--ss-accent); --subpages-card-bg: var(--ss-soft); --subpages-card-border: var(--ss-line); --subpages-button-bg: var(--ss-accent); --subpages-button-text: #fff; }
 .page-children-cards .page-child-card { border-radius: var(--ss-radius); box-shadow: var(--ss-shadow); }
+
+/* Didascalie delle immagini: colore del tema. */
+figure.image { --caption-color: var(--ss-muted); --caption-opacity: 1; }

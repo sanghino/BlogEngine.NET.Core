@@ -352,6 +352,9 @@ if (document.getElementById('txtContent')) {
         max_height: 1000,
         paste_data_images: true,
         image_advtab: true,
+        // "Mostra didascalia" nella finestra dell'immagine: <figure class="image"><img><figcaption>, scritta sotto
+        // l'immagine direttamente nel testo. Gli allineamenti spostano immagine e didascalia insieme (classi align-*).
+        image_caption: true,
         // Barra che compare dentro una tabella: oltre alle proprietà della tabella anche quelle di riga e cella
         // (in TinyMCE 4 erano nel menu del tasto destro). Per una colonna: selezionarne le celle e usare "Proprietà cella".
         table_toolbar: 'tableprops tabledelete | tablerowprops tableinsertrowbefore tableinsertrowafter tabledeleterow | ' +
@@ -392,6 +395,14 @@ if (document.getElementById('txtContent')) {
                 if (htmlContent) {
                     editor.setContent(htmlContent);
                 }
+            });
+            // TinyMCE scrive sempre "Caption" nella didascalia nuova: nella lingua dell'amministrazione.
+            editor.on('NodeChange', function () {
+                var text = blogEditorLabel('imageCaptionPlaceholder', 'Caption');
+                if (!text || text === 'Caption' || text === 'imageCaptionPlaceholder') return;
+                editor.dom.select('figure.image > figcaption').forEach(function (caption) {
+                    if (caption.textContent === 'Caption') caption.textContent = text;
+                });
             });
         }
     }));

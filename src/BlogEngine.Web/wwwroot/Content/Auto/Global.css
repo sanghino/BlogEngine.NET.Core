@@ -215,3 +215,16 @@ div.post .text a[rel~="muse"][rel~="met"], div.post .text a[rel~="crush"][rel~="
 :is(#page, body) a.page-child-card { border: 1px solid var(--subpages-card-border, rgba(127,127,127,.25)); }
 @media (max-width: 700px) { .page-children-cards { --subpages-cols: 2; } }
 @media (max-width: 460px) { .page-children-cards { grid-template-columns: 1fr; } }
+
+/*[ Immagini con didascalia (editor: "Mostra didascalia"). Posizione e allineamento li decide l'editor (peso di un id,
+    così vincono sulle regole dei temi per le immagini); colore e carattere della didascalia il tema (--caption-*). ]*/
+:is(#page, body) figure.image { display: table; max-width: 100%; margin: .6em 0 1em; padding: 0; border: 0; background: none; }
+:is(#page, body) figure.image img { display: block; max-width: 100%; height: auto; margin: 0; float: none; }
+:is(#page, body) figure.image figcaption { display: table-caption; caption-side: bottom; padding: .45em .2em 0; text-align: center;
+    font-size: var(--caption-size, .88em); line-height: 1.4; font-style: var(--caption-style, normal); color: var(--caption-color, inherit); opacity: var(--caption-opacity, .75); }
+:is(#page, body) figure.image.align-left { float: left; margin: .3em 1.2em 1em 0; }
+:is(#page, body) figure.image.align-right { float: right; margin: .3em 0 1em 1.2em; }
+:is(#page, body) figure.image.align-center { margin-left: auto; margin-right: auto; }
+@media (max-width: 600px) {
+    :is(#page, body) figure.image.align-left, :is(#page, body) figure.image.align-right { float: none; margin: .6em auto 1em; }
+}

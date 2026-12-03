@@ -427,6 +427,7 @@ htmlHeadSection
 hyperlink
 idArgumentNull
 ignore
+imageCaptionPlaceholder
 import
 importedFromBlogML
 importExport

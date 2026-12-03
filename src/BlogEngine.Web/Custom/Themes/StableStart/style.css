@@ -485,3 +485,6 @@ div.post .text img, #page img { max-width: 100%; height: auto; }
 
 /* Sottopagine (stile scelto nell'editor della pagina): colori del tema. */
 .page-children { --subpages-accent: #996600; --subpages-card-bg: #F7F7F7; --subpages-card-border: #DDDDDD; --subpages-button-bg: #996600; --subpages-button-text: #fff; }
+
+/* Didascalie delle immagini: colore del tema. */
+figure.image { --caption-color: #666666; --caption-opacity: 1; --caption-style: italic; }
