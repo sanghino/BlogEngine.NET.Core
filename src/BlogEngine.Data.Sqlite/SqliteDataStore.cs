@@ -1,6 +1,7 @@
 using BlogEngine.Core.Data;
 using BlogEngine.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace BlogEngine.Data.Sqlite;
 
@@ -8,7 +9,7 @@ namespace BlogEngine.Data.Sqlite;
 /// Provider dati su database SQLite. Ogni operazione usa un proprio DbContext di breve durata:
 /// gli oggetti del dominio non restano tracciati da EF dopo il salvataggio.
 /// </summary>
-public sealed class SqliteDataStore(IDbContextFactory<BlogDbContext> factory) :
+public sealed class SqliteDataStore(IDbContextFactory<BlogDbContext> factory, ILogger<SqliteDataStore>? logger = null) :
     IDataStoreInitializer,
     IBlogStore,
     IEntityStore<Post>,
@@ -42,7 +43,32 @@ public sealed class SqliteDataStore(IDbContextFactory<BlogDbContext> factory) :
     async Task<IReadOnlyList<Blog>> IBlogStore.GetAllAsync(CancellationToken cancellationToken)
     {
         await using var db = await factory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        return await db.Blogs.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+        var blogs = await db.Blogs.AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (blogs.Count > 0)
+        {
+            return blogs;
+        }
+
+        // Tabella dei blog vuota ma dati di blog presenti: l'elenco si ricostruisce da quei dati invece di far
+        // creare un blog nuovo e vuoto (vedi BlogRecovery). Senza dati è un'installazione nuova.
+        var found = new List<OrphanBlogData>();
+        found.AddRange((await db.Posts.GroupBy(p => p.BlogId).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(cancellationToken).ConfigureAwait(false))
+            .Select(x => new OrphanBlogData(x.Key, x.Count)));
+        found.AddRange((await db.Pages.GroupBy(p => p.BlogId).Select(g => new { g.Key, Count = g.Count() }).ToListAsync(cancellationToken).ConfigureAwait(false))
+            .Select(x => new OrphanBlogData(x.Key, x.Count)));
+        found.AddRange((await db.Settings.Select(s => s.BlogId).Distinct().ToListAsync(cancellationToken).ConfigureAwait(false))
+            .Select(id => new OrphanBlogData(id, 0)));
+        if (found.Count == 0)
+        {
+            return blogs;
+        }
+
+        var rebuilt = BlogRecovery.Rebuild(found, DateTime.UtcNow);
+        db.Blogs.AddRange(rebuilt);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        logger?.LogWarning("La tabella dei blog era vuota: elenco ricostruito dai dati ({Count} blog, principale {Primary}). Controllare i blog in Contenuto → Blogs.",
+            rebuilt.Count, rebuilt[0].Id);
+        return rebuilt;
     }
 
     Task IBlogStore.SaveAsync(Blog blog, CancellationToken cancellationToken) => UpsertAsync(blog, [blog.Id], cancellationToken);

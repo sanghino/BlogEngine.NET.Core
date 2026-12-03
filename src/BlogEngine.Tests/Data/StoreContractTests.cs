@@ -182,6 +182,67 @@ public abstract class StoreContractTests
         Assert.AreEqual(0, (await (await NewStoreAsync<IEntityStore<Referrer>>()).GetAllAsync(blogId)).Count);
     }
 
+    /// <summary>
+    /// Elenco dei blog perso (blogs.xml cancellato, tabella vuota) con i dati ancora presenti: il provider lo
+    /// ricostruisce con gli stessi id, invece di lasciar creare un blog nuovo e vuoto. Senza dati resta vuoto.
+    /// </summary>
+    [TestMethod]
+    public async Task Blogs_LostList_IsRebuiltFromTheData()
+    {
+        if (Kind == StorageKind.Memory)
+        {
+            return;
+        }
+
+        Assert.AreEqual(0, (await (await NewStoreAsync<IBlogStore>()).GetAllAsync()).Count, "Installazione nuova: nessun blog da ricostruire.");
+
+        var main = new Blog { Name = "Primary", IsPrimary = true, VirtualPath = "~/", DateCreated = Created };
+        var child = new Blog { Name = "Figlio", VirtualPath = "~/figlio/", DateCreated = Created };
+        var blogs = await NewStoreAsync<IBlogStore>();
+        await blogs.SaveAsync(main);
+        await blogs.SaveAsync(child);
+        var posts = await NewStoreAsync<IEntityStore<Post>>();
+        await posts.SaveAsync(new Post { BlogId = main.Id, Title = "Uno", Slug = "uno", Content = "x", DateCreated = Created });
+        await posts.SaveAsync(new Post { BlogId = main.Id, Title = "Due", Slug = "due", Content = "x", DateCreated = Created });
+        await (await NewStoreAsync<IEntityStore<Page>>()).SaveAsync(new Page { BlogId = child.Id, Title = "Pagina", Content = "x", DateCreated = Created });
+        await (await NewStoreAsync<ISettingsStore>()).SaveAsync(main.Id, new Dictionary<string, string> { ["name"] = "Il mio blog" });
+
+        RemoveBlogList();
+
+        var rebuilt = await (await NewStoreAsync<IBlogStore>()).GetAllAsync();
+        Assert.AreEqual(2, rebuilt.Count);
+        var primary = rebuilt.Single(b => b.IsPrimary);
+        Assert.AreEqual(main.Id, primary.Id, "Il blog con più contenuti torna principale, con il suo id.");
+        Assert.AreEqual("~/", primary.VirtualPath);
+        Assert.IsTrue(primary.IsActive);
+        var other = rebuilt.Single(b => !b.IsPrimary);
+        Assert.AreEqual(child.Id, other.Id);
+        Assert.IsFalse(other.IsActive, "Gli altri blog restano spenti finché non si controllano percorso e nome host.");
+
+        // L'elenco ricostruito è salvato: al prossimo avvio è già lì, uguale.
+        var again = await (await NewStoreAsync<IBlogStore>()).GetAllAsync();
+        Assert.AreEqual(main.Id, again.Single(b => b.IsPrimary).Id);
+        Assert.AreEqual(2, again.Count);
+        Assert.AreEqual(2, (await (await NewStoreAsync<IEntityStore<Post>>()).GetAllAsync(main.Id)).Count, "I post restano del blog principale.");
+    }
+
+    /// <summary>Cancella l'elenco dei blog lasciando tutti gli altri dati (come una cancellazione per errore).</summary>
+    private void RemoveBlogList()
+    {
+        if (Kind == StorageKind.Xml)
+        {
+            File.Delete(Path.Combine(Storage.Paths.Data, "blogs.xml"));
+            return;
+        }
+
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection(BlogEngine.Data.Sqlite.ServiceCollectionExtensions.BuildConnectionString(Storage.Paths.Data));
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM Blogs";
+        command.ExecuteNonQuery();
+    }
+
     [TestMethod]
     public async Task ContactMessages_RoundTripWithAttachment()
     {

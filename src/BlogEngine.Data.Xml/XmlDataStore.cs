@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using BlogEngine.Core.Configuration;
 using BlogEngine.Core.Data;
 using BlogEngine.Models;
+using Microsoft.Extensions.Logging;
 
 namespace BlogEngine.Data.Xml;
 
@@ -40,10 +41,12 @@ public sealed class XmlDataStore :
 {
     private readonly XmlFiles _files = new();
     private readonly string _root;
+    private readonly ILogger<XmlDataStore>? _logger;
 
-    public XmlDataStore(BlogEnginePaths paths)
+    public XmlDataStore(BlogEnginePaths paths, ILogger<XmlDataStore>? logger = null)
     {
         _root = paths.Data;
+        _logger = logger;
     }
 
     public Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -54,8 +57,47 @@ public sealed class XmlDataStore :
 
     // ---- Blog ----
 
-    async Task<IReadOnlyList<Blog>> IBlogStore.GetAllAsync(CancellationToken cancellationToken) =>
-        await ReadCollectionAsync(BlogsFile, "blog", XmlMappers.ToBlog, cancellationToken).ConfigureAwait(false);
+    async Task<IReadOnlyList<Blog>> IBlogStore.GetAllAsync(CancellationToken cancellationToken)
+    {
+        if (File.Exists(BlogsFile))
+        {
+            return await ReadCollectionAsync(BlogsFile, "blog", XmlMappers.ToBlog, cancellationToken).ConfigureAwait(false);
+        }
+
+        // blogs.xml non c'è ma le cartelle dei blog sì (file cancellato per errore): l'elenco si ricostruisce
+        // dalle cartelle invece di far creare un blog nuovo e vuoto. Senza cartelle è un'installazione nuova.
+        var found = new List<OrphanBlogData>();
+        var blogsFolder = Path.Combine(_root, "blogs");
+        if (Directory.Exists(blogsFolder))
+        {
+            foreach (var folder in Directory.EnumerateDirectories(blogsFolder))
+            {
+                if (!Guid.TryParseExact(Path.GetFileName(folder), "N", out var id)
+                    || !(File.Exists(Path.Combine(folder, "settings.xml")) || Directory.Exists(Path.Combine(folder, "posts")) || Directory.Exists(Path.Combine(folder, "pages"))))
+                {
+                    continue;
+                }
+
+                found.Add(new OrphanBlogData(id, EnumerateXml(Path.Combine(folder, "posts")).Count() + EnumerateXml(Path.Combine(folder, "pages")).Count()));
+            }
+        }
+
+        if (found.Count == 0)
+        {
+            return [];
+        }
+
+        var blogs = BlogRecovery.Rebuild(found, DateTime.UtcNow);
+        foreach (var blog in blogs)
+        {
+            await UpsertAsync(BlogsFile, "blogs", "blog", XmlMappers.ToXml(blog), e => e.Guid("id") == blog.Id, cancellationToken).ConfigureAwait(false);
+        }
+
+        _logger?.LogWarning(
+            "Il file {File} mancava: elenco dei blog ricostruito dalle cartelle ({Count} blog, principale {Primary}). Controllare i blog in Contenuto → Blogs.",
+            BlogsFile, blogs.Count, blogs[0].Id);
+        return blogs;
+    }
 
     Task IBlogStore.SaveAsync(Blog blog, CancellationToken cancellationToken) =>
         UpsertAsync(BlogsFile, "blogs", "blog", XmlMappers.ToXml(blog), e => e.Guid("id") == blog.Id, cancellationToken);
